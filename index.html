@@ -54,6 +54,7 @@ ol{margin:0;padding-left:22px}ol li{margin:6px 0}
       <span id="badge">Alternando</span>
       <span id="fps">— Hz</span>
     </div>
+    <p class="small"><b>Toque no rosto</b> para cravar um PROVA grande em cima dele.</p>
     <p class="small" id="src">Imagem de exemplo desenhada pela página. Envie uma foto sua para o teste real; ela é processada só no seu navegador.</p>
   </div>
   <aside>
@@ -100,7 +101,7 @@ ol{margin:0;padding-left:22px}ol li{margin:6px 0}
 const ca=document.getElementById('ca'),cb=document.getElementById('cb');
 const badge=document.getElementById('badge'),fpsEl=document.getElementById('fps');
 const amp=document.getElementById('amp'),ampv=document.getElementById('ampv'),pat=document.getElementById('pat');
-let src=null,mode='alt',orig=null,A=null,B=null,W=0,H=0;
+let src=null,mode='alt',orig=null,A=null,B=null,W=0,H=0,face=null;
 
 const toLin=new Float32Array(256);
 for(let i=0;i<256;i++){const c=i/255;toLin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)}
@@ -138,6 +139,12 @@ function build(){
   const fs=Math.round(Math.max(W,H)/9);mg.font=`800 ${fs}px Figtree, sans-serif`;
   mg.translate(W/2,H/2);mg.rotate(-0.5);
   for(let y=-H*1.2,r=0;y<H*1.2;y+=fs*1.5,r++)for(let x=-W*1.5+(r%2)*fs*2;x<W*1.5;x+=fs*4.6)mg.fillText('PROVA',x,y);
+  if(face){ // big PROVA nailed on the face the user tapped
+    mg.resetTransform();mg.translate(face[0]*W,face[1]*H);mg.rotate(-0.5);
+    const ff=Math.round(Math.min(W,H)*0.16);mg.font=`800 ${ff}px Figtree, sans-serif`;
+    mg.textAlign='center';mg.textBaseline='middle';mg.strokeStyle='#fff';mg.lineWidth=ff*0.05;mg.lineJoin='round';
+    mg.strokeText('PROVA',0,0);mg.fillText('PROVA',0,0);
+  }
   const mask=mg.getImageData(0,0,W,H).data;
   const a=amp.value/100,p=pat.value,o=orig.data;
   const dA=new ImageData(W,H),dB=new ImageData(W,H),pa=dA.data,pb=dB.data;
@@ -192,9 +199,10 @@ let tm;amp.oninput=()=>{ampv.textContent=amp.value;clearTimeout(tm);tm=setTimeou
 pat.onchange=build;
 document.getElementById('up').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
-  const im=new Image();im.onload=()=>{src=im;document.getElementById('src').textContent='Sua foto, processada só neste navegador.';build()};
+  const im=new Image();im.onload=()=>{src=im;face=null;document.getElementById('src').textContent='Sua foto, processada só neste navegador.';build()};
   im.src=URL.createObjectURL(f);
 };
+stage.addEventListener('click',e=>{const r=cb.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;face=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];build()});
 document.fonts.ready.then(()=>{src=sample();build()});
 let lw=stage.clientWidth,rt;addEventListener('resize',()=>{if(stage.clientWidth===lw)return;lw=stage.clientWidth;clearTimeout(rt);rt=setTimeout(build,250)});
 }
