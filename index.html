@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova anti-print</title>
+<meta name="claude:search" content="Protótipo de visualizador de fotos que alterna dois quadros complementares rapidamente: a olho nu a foto parece limpa, mas um print de tela captura um único quadro marcado com ruído colorido e o texto PROVA. A pessoa envia uma foto, escolhe entre os modos equilibrado, forte e sutil, ajusta a intensidade e tira um print no celular para testar. Parecido com modulação psicovisual temporal e proteção anti-captura de tela.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5b6470,#9aa4b2);--line:light-dark(#e3e6ea,#262b33);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--panel:light-dark(#f4f6f8,#161a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{border-top:10px solid var(--red);padding:20px 16px 8px;max-width:1240px;margin:auto}
+h1{font-weight:800;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 8px}
+header p{margin:0;color:var(--mute);max-width:62ch}
+main{max-width:1240px;margin:auto;padding:12px 16px 40px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:#000;border-radius:4px;overflow:hidden;display:grid;place-items:center;min-height:240px}
+#stage canvas{grid-area:1/1;display:block;image-rendering:pixelated}
+#badge{position:absolute;left:10px;top:10px;background:var(--amber);color:#111;font-weight:800;font-size:13px;padding:4px 10px;border-radius:99px}
+#fps{position:absolute;right:10px;top:10px;background:#000a;color:#fff;font-size:13px;padding:4px 10px;border-radius:99px}
+.small{font-size:13px;color:var(--mute);margin:6px 0 0}
+aside{display:grid;gap:18px}
+section{background:var(--panel);border-radius:6px;padding:16px}
+h2{font-size:18px;margin:0 0 10px;font-weight:800}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+select,button,.file{font:inherit;font-size:16px;min-height:44px;border-radius:6px}
+select{width:100%;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.seg button{border:2px solid var(--blue);background:transparent;color:var(--ink);font-weight:600;padding:6px 4px;line-height:1.2;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.file{display:flex;align-items:center;justify-content:center;background:var(--red);color:#fff;font-weight:800;cursor:pointer;padding:0 16px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+button:focus-visible,select:focus-visible,input:focus-visible+span,.file:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+ol{margin:0;padding-left:22px}ol li{margin:6px 0}
+.lines{display:grid;gap:10px}
+.lines div{border-left:6px solid var(--c);padding-left:10px}
+.lines b{display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1>A olho nu ela parece limpa. O print sai marcado.</h1>
+  <p>A tela alterna dois quadros complementares a cada atualização. O olho funde os dois e vê a foto; um print captura um quadro só.</p>
+</header>
+<main>
+  <div>
+    <div id="stage">
+      <canvas id="cb" aria-label="Foto protegida, quadro B"></canvas>
+      <canvas id="ca" aria-hidden="true"></canvas>
+      <span id="badge">Alternando</span>
+      <span id="fps">— Hz</span>
+    </div>
+    <p class="small" id="src">Imagem de exemplo desenhada pela página. Envie uma foto sua para o teste real; ela é processada só no seu navegador.</p>
+  </div>
+  <aside>
+    <section>
+      <h2>Teste no celular</h2>
+      <ol>
+        <li>Abra esta página no iPhone e envie uma foto sua.</li>
+        <li>Em “Alternando”, olhe a foto: ela deve parecer normal.</li>
+        <li>Tire um print e abra na galeria.</li>
+        <li>Compare com “Quadro do print”, “Original” e “Print em P&amp;B” abaixo.</li>
+      </ol>
+    </section>
+    <section>
+      <label class="file" for="up">Enviar foto<input id="up" type="file" accept="image/*"></label>
+      <label>Modo de exibição</label>
+      <div class="seg" role="group" aria-label="Modo de exibição">
+        <button id="m-alt" aria-pressed="true">Alternando</button>
+        <button id="m-one" aria-pressed="false">Quadro do print</button>
+        <button id="m-orig" aria-pressed="false">Original</button>
+        <button id="m-gray" aria-pressed="false">Print em P&amp;B</button>
+      </div>
+      <label for="amp">Intensidade: <span id="ampv">60</span></label>
+      <input id="amp" type="range" min="5" max="100" value="60">
+      <label for="pat">Padrão</label>
+      <select id="pat">
+        <option value="equil">Equilibrado: texto em trama fina + cor</option>
+        <option value="lum">Forte: brilho + cor</option>
+        <option value="text">Sutil: só cor</option>
+      </select>
+      <p class="small">O equilibrado desenha o texto numa trama de pixels alternados, que o olho não percebe piscar, e ainda marca o brilho. O forte marca mais, mas tende a cintilar. O sutil é quase invisível, porém o “Print em P&amp;B” mostra a fraqueza deles: tirando a cor, a foto volta limpa. Áreas muito escuras ou estouradas recebem menos marca, porque não sobra margem.</p>
+    </section>
+    <section>
+      <h2>O que observar</h2>
+      <div class="lines">
+        <div style="--c:var(--blue)"><b>Cintilação</b>Se a foto “tremer” ou piscar, baixe a intensidade. O medidor no canto mostra a taxa real da tela.</div>
+        <div style="--c:var(--red)"><b>O print</b>No modo forte, deve sair com o texto PROVA escuro e ruído pesado sobre a foto inteira, rosto incluído.</div>
+        <div style="--c:var(--amber)"><b>Limite conhecido</b>Gravação de tela com média de quadros derruba a proteção; o print comum, não.</div>
+      </div>
+    </section>
+  </aside>
+</main>
+<script>
+{
+const ca=document.getElementById('ca'),cb=document.getElementById('cb');
+const badge=document.getElementById('badge'),fpsEl=document.getElementById('fps');
+const amp=document.getElementById('amp'),ampv=document.getElementById('ampv'),pat=document.getElementById('pat');
+let src=null,mode='alt',orig=null,A=null,B=null,W=0,H=0;
+
+const toLin=new Float32Array(256);
+for(let i=0;i<256;i++){const c=i/255;toLin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)}
+const N=16383,sLut=new Uint8Array(N+1);
+for(let i=0;i<=N;i++){const l=i/N;sLut[i]=Math.round((l<=0.0031308?l*12.92:1.055*Math.pow(l,1/2.4)-0.055)*255)}
+const toS=l=>sLut[l<=0?0:l>=1?N:Math.round(l*N)];
+const stage=document.getElementById('stage');
+
+function sample(){
+  const c=document.createElement('canvas');c.width=1000;c.height=1250;const g=c.getContext('2d');
+  const sky=g.createLinearGradient(0,0,0,1250);sky.addColorStop(0,'#c9b8a4');sky.addColorStop(1,'#8f7b66');
+  g.fillStyle=sky;g.fillRect(0,0,1000,1250);
+  g.fillStyle='#f3f0ea';g.beginPath();g.moveTo(160,1250);g.quadraticCurveTo(200,760,500,720);g.quadraticCurveTo(800,760,840,1250);g.fill();
+  g.fillStyle='#d9a988';g.fillRect(445,600,110,140);
+  g.beginPath();g.ellipse(500,470,150,190,0,0,7);g.fill();
+  g.fillStyle='#4a3020';g.beginPath();g.ellipse(500,330,165,95,0,3.14,6.3);g.fill();
+  g.fillStyle='#6b4a32';g.beginPath();g.ellipse(500,600,95,60,0,0,3.14);g.fill();
+  g.fillStyle='#2a2a2a';[440,560].forEach(x=>{g.beginPath();g.ellipse(x,450,18,11,0,0,7);g.fill()});
+  return c;
+}
+
+function build(){
+  if(!src)return;
+  // render at the screen's real pixel size so nothing gets resampled
+  const dpr=Math.min(window.devicePixelRatio||1,3);
+  const cs=Math.min(stage.clientWidth/src.width,innerHeight*0.78/src.height);
+  let s=cs*dpr;const cap=2600/Math.max(src.width*s,src.height*s);if(cap<1)s*=cap;
+  W=Math.max(1,Math.round(src.width*s));H=Math.max(1,Math.round(src.height*s));
+  for(const c of[ca,cb]){c.width=W;c.height=H;c.style.width=W/dpr+'px';c.style.height=H/dpr+'px'}
+  const g=cb.getContext('2d');g.drawImage(src,0,0,W,H);
+  orig=g.getImageData(0,0,W,H);
+  // text mask
+  const m=document.createElement('canvas');m.width=W;m.height=H;const mg=m.getContext('2d');
+  mg.fillStyle='#000';mg.fillRect(0,0,W,H);mg.fillStyle='#fff';
+  const fs=Math.round(Math.max(W,H)/9);mg.font=`800 ${fs}px Figtree, sans-serif`;
+  mg.translate(W/2,H/2);mg.rotate(-0.5);
+  for(let y=-H*1.2,r=0;y<H*1.2;y+=fs*1.5,r++)for(let x=-W*1.5+(r%2)*fs*2;x<W*1.5;x+=fs*4.6)mg.fillText('PROVA',x,y);
+  const mask=mg.getImageData(0,0,W,H).data;
+  const a=amp.value/100,p=pat.value,o=orig.data;
+  const dA=new ImageData(W,H),dB=new ImageData(W,H),pa=dA.data,pb=dB.data;
+  // isoluminant directions in linear light (Rec.709 luminance)
+  const u1=[1,-0.2126/0.7152,0],u2=[0,0.0722/0.7152,-1];
+  const blk=p==="equil"?2:3,bw=Math.ceil(W/blk),rnd=new Float32Array(bw*Math.ceil(H/blk)*2);
+  for(let i=0;i<rnd.length;i++)rnd[i]=Math.random()<.5?-1:1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=(y*W+x)*4,inT=mask[i]>127,bi=((y/blk|0)*bw+(x/blk|0))*2;
+    let k1=0,k2=0;
+    let kl=0;
+    if(p==='text'){k1=inT?1:-0.7;k2=0.6*rnd[bi]}
+    else if(p==='noise'){k1=rnd[bi];k2=rnd[bi+1]}
+    else if(p==='equil'){kl=inT?((x+y)&1?1:-1):0.35*rnd[bi];k1=inT?0.8:0.45*rnd[bi+1];k2=inT?0:0.35*rnd[bi]}
+    else{kl=inT?-1:0.45*rnd[bi];k1=inT?0.6:0.5*rnd[bi+1];k2=inT?0:0.4*rnd[bi]}
+    const L=[toLin[o[i]],toLin[o[i+1]],toLin[o[i+2]]];
+    const d=[a*(k1*u1[0]+k2*u2[0]+kl),a*(k1*u1[1]+k2*u2[1]+kl),a*(k1*u1[2]+k2*u2[2]+kl)];
+    let sc=1;
+    for(let c=0;c<3;c++){const ad=Math.abs(d[c]);if(ad>1e-6){const h=Math.min(L[c],1-L[c])/ad;if(h<sc)sc=h}}
+    for(let c=0;c<3;c++){pa[i+c]=toS(L[c]+sc*d[c]);pb[i+c]=toS(L[c]-sc*d[c])}
+    pa[i+3]=pb[i+3]=255;
+  }
+  A=dA;B=dB;paint();
+}
+
+function paint(){
+  if(!A)return;
+  const gb=cb.getContext('2d'),ga=ca.getContext('2d');
+  if(mode==='orig'){gb.putImageData(orig,0,0);ca.style.visibility='hidden'}
+  else if(mode==='one'){gb.putImageData(A,0,0);ca.style.visibility='hidden'}
+  else if(mode==='gray'){const g=new ImageData(new Uint8ClampedArray(A.data),W,H),q=g.data;for(let i=0;i<q.length;i+=4){const y=Math.round(0.299*q[i]+0.587*q[i+1]+0.114*q[i+2]);q[i]=q[i+1]=q[i+2]=y}gb.putImageData(g,0,0);ca.style.visibility='hidden'}
+  else{gb.putImageData(B,0,0);ga.putImageData(A,0,0)}
+  badge.textContent={alt:'Alternando',one:'Quadro do print',orig:'Original',gray:'Print em P&B'}[mode];
+}
+
+let flip=false,n=0,t0=performance.now();
+function tick(t){
+  if(mode==='alt'){flip=!flip;ca.style.visibility=flip?'visible':'hidden'}
+  n++;if(t-t0>1000){fpsEl.textContent=Math.round(n*1000/(t-t0))+' Hz';n=0;t0=t}
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function setMode(m){mode=m;for(const id of['alt','one','orig','gray'])document.getElementById('m-'+id).setAttribute('aria-pressed',id===m);paint()}
+document.getElementById('m-alt').onclick=()=>setMode('alt');
+document.getElementById('m-one').onclick=()=>setMode('one');
+document.getElementById('m-orig').onclick=()=>setMode('orig');
+document.getElementById('m-gray').onclick=()=>setMode('gray');
+let tm;amp.oninput=()=>{ampv.textContent=amp.value;clearTimeout(tm);tm=setTimeout(build,120)};
+pat.onchange=build;
+document.getElementById('up').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image();im.onload=()=>{src=im;document.getElementById('src').textContent='Sua foto, processada só neste navegador.';build()};
+  im.src=URL.createObjectURL(f);
+};
+document.fonts.ready.then(()=>{src=sample();build()});
+let lw=stage.clientWidth,rt;addEventListener('resize',()=>{if(stage.clientWidth===lw)return;lw=stage.clientWidth;clearTimeout(rt);rt=setTimeout(build,250)});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
