@@ -173,10 +173,12 @@ function paint(){
   badge.textContent={alt:'Alternando',one:'Quadro do print',orig:'Original',gray:'Print em P&B'}[mode];
 }
 
-let flip=false,n=0,t0=performance.now();
+let flip=false,n=0,t0=performance.now(),last=0,drops=0,ivs=[];
 function tick(t){
   if(mode==='alt'){flip=!flip;ca.style.visibility=flip?'visible':'hidden'}
-  n++;if(t-t0>1000){fpsEl.textContent=Math.round(n*1000/(t-t0))+' Hz';n=0;t0=t}
+  if(last){const dt=t-last;ivs.push(dt);if(ivs.length>60)ivs.shift();const med=[...ivs].sort((a,b)=>a-b)[ivs.length>>1];if(ivs.length>10&&dt>med*1.5)drops++}
+  last=t;
+  n++;if(t-t0>1000){fpsEl.textContent=Math.round(n*1000/(t-t0))+' Hz · '+drops+' falhas/s';n=0;t0=t;drops=0}
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
